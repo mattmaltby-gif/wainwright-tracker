@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a1f2e">
+<title>Wainwright Tracker</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+:root {
+  --slate: #1a1f2e;
+  --slate-mid: #252b3b;
+  --slate-card: #2d3347;
+  --orange: #e8622a;
+  --orange-light: #f0834f;
+  --orange-dim: rgba(232,98,42,0.15);
+  --cream: #f5f1eb;
+  --mist: #e2ddd7;
+  --text: #1a1f2e;
+  --text-muted: #6e7a8a;
+  --green: #2a7a50;
+  --green-bg: #edf7f2;
+  --red: #b83232;
+  --red-bg: #fdf0f0;
+  --amber: #b86a10;
+  --amber-bg: #fdf4e7;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  font-family: 'DM Sans', sans-serif;
+  background: var(--slate);
+  color: var(--text);
+  font-size: 16px;
+}
+
+/* ─── SHELL ─── */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh;
+}
+
+/* ─── HEADER ─── */
+#header {
+  background: var(--slate);
+  padding: calc(var(--safe-top) + 14px) 16px 14px;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+}
+.header-row { display: flex; align-items: center; justify-content: space-between; }
+.app-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: 1.25rem;
+  color: white;
+  letter-spacing: 0.01em;
+}
+.app-title span { color: var(--orange-light); }
+.header-pills { display: flex; gap: 8px; }
+.hpill {
+  background: rgba(255,255,255,0.07);
+  border-radius: 20px;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  color: rgba(255,255,255,0.6);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+.hpill strong { color: var(--orange-light); font-weight: 500; }
+
+/* Progress bar under header */
+.global-progress {
+  margin-top: 10px;
+  height: 3px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.global-progress-fill {
+  height: 100%;
+  background: var(--orange);
+  border-radius: 2px;
+  transition: width 0.4s ease;
+}
+
+/* ─── NAV TABS ─── */
+#nav {
+  background: var(--slate-mid);
+  display: flex;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.nav-btn {
+  flex: 1;
+  padding: 12px 4px 10px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: rgba(255,255,255,0.4);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.nav-btn.active { color: var(--orange-light); border-bottom-color: var(--orange); }
+.nav-btn:active { opacity: 0.7; }
+
+/* ─── CONTENT AREA ─── */
+#content {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--cream);
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+#content.hidden { display: none; }
+
+.tab { display: none; }
+.tab.active { display: block; }
+
+/* ─── SEARCH BAR ─── */
+.search-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--cream);
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--mist);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.search-input {
+  flex: 1;
+  border: 1px solid var(--mist);
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.9rem;
+  background: white;
+  color: var(--text);
+  outline: none;
+}
+.search-input:focus { border-color: var(--orange); }
+.filter-chip {
+  padding: 8px 12px;
+  border: 1px solid var(--mist);
+  border-radius: 10px;
+  background: white;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.filter-chip.active { background: var(--slate); color: white; border-color: var(--slate); }
+
+/* ─── WALK GROUPS ─── */
+.walk-group {
+  margin: 16px 16px 0;
+  background: white;
+  border-radius: 14px;
+  border: 1px solid var(--mist);
+  overflow: hidden;
+  margin-bottom: 0;
+}
+.walk-group:last-child { margin-bottom: 20px; }
+.walk-header {
+  padding: 14px 16px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+.walk-header.open { border-bottom-color: var(--mist); }
+.walk-header-left { flex: 1; min-width: 0; }
+.walk-name { font-weight: 500; font-size: 0.95rem; color: var(--text); }
+.walk-book { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+.walk-header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.walk-mini-progress {
+  width: 48px;
+  height: 4px;
+  background: var(--mist);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.walk-mini-fill { height: 100%; border-radius: 2px; }
+.walk-count-badge {
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.badge-complete { background: var(--green-bg); color: var(--green); }
+.badge-partial { background: var(--amber-bg); color: var(--amber); }
+.badge-todo { background: var(--red-bg); color: var(--red); }
+.chevron {
+  width: 18px;
+  height: 18px;
+  color: var(--text-muted);
+  transition: transform 0.2s;
+  flex-shrink: 0;
+}
+.chevron.open { transform: rotate(180deg); }
+
+/* ─── SUMMIT LIST ─── */
+.summit-list { display: none; }
+.summit-list.open { display: block; }
+.summit-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--mist);
+  cursor: pointer;
+  transition: background 0.1s;
+  gap: 12px;
+}
+.summit-item:last-child { border-bottom: none; }
+.summit-item:active { background: #f9f6f2; }
+.summit-check {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--mist);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+.summit-check.done {
+  background: var(--green);
+  border-color: var(--green);
+}
+.summit-check svg { display: none; }
+.summit-check.done svg { display: block; }
+.summit-info { flex: 1; min-width: 0; }
+.summit-name {
+  font-size: 0.9rem;
+  color: var(--text);
+  transition: color 0.15s;
+}
+.summit-name.done { color: var(--text-muted); text-decoration: line-through; text-decoration-color: var(--green); }
+.summit-book { font-size: 0.72rem; color: var(--text-muted); margin-top: 1px; }
+
+/* ─── PROGRESS TAB ─── */
+.progress-tab-inner { padding: 16px; }
+.section-label {
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  padding: 0 2px;
+}
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+.stat-card {
+  background: white;
+  border: 1px solid var(--mist);
+  border-radius: 12px;
+  padding: 14px;
+}
+.stat-card.accent { border-left: 3px solid var(--orange); }
+.stat-val { font-size: 2rem; font-weight: 500; color: var(--slate); line-height: 1; }
+.stat-label { font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.book-card {
+  background: white;
+  border: 1px solid var(--mist);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+}
+.book-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.book-title { font-weight: 500; font-size: 0.9rem; }
+.book-frac { font-size: 0.78rem; color: var(--text-muted); }
+.book-bar { height: 6px; background: var(--mist); border-radius: 3px; overflow: hidden; }
+.book-fill { height: 100%; border-radius: 3px; background: var(--orange); transition: width 0.3s; }
+
+/* ─── SUGGESTIONS TAB ─── */
+.suggestions-inner { padding: 16px; }
+.sort-row { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 2px; }
+.sort-row::-webkit-scrollbar { display: none; }
+.sort-chip {
+  padding: 7px 14px;
+  border: 1px solid var(--mist);
+  border-radius: 20px;
+  background: white;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--text-muted);
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.sort-chip.active { background: var(--slate); color: white; border-color: var(--slate); }
+
+.sug-card {
+  background: white;
+  border: 1px solid var(--mist);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.sug-card.top { border-left: 3px solid var(--orange); }
+.sug-top-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+.sug-walk-name { font-weight: 500; font-size: 0.95rem; color: var(--slate); flex: 1; padding-right: 12px; }
+.sug-badge {
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.sug-book { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 10px; }
+.sug-peaks { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+.peak-tag {
+  font-size: 0.72rem;
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-weight: 400;
+}
+.peak-done { background: var(--green-bg); color: var(--green); }
+.peak-todo { background: var(--amber-bg); color: var(--amber); }
+.sug-footer { display: flex; justify-content: space-between; align-items: center; }
+.sug-stat { font-size: 0.78rem; color: var(--text-muted); }
+.sug-stat strong { color: var(--orange); font-size: 1rem; font-weight: 500; }
+.sug-prog-bar { flex: 1; height: 4px; background: var(--mist); border-radius: 2px; overflow: hidden; margin: 0 12px; }
+.sug-prog-fill { height: 100%; border-radius: 2px; background: var(--orange); }
+
+/* ─── TOAST ─── */
+#toast {
+  position: fixed;
+  bottom: calc(var(--safe-bottom) + 80px);
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--slate);
+  color: white;
+  padding: 10px 20px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+  white-space: nowrap;
+  z-index: 1000;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ─── EMPTY STATE ─── */
+.empty { text-align: center; padding: 48px 24px; color: var(--text-muted); }
+.empty-icon { font-size: 2.5rem; margin-bottom: 12px; }
+.empty h3 { font-family: 'DM Serif Display', serif; font-size: 1.2rem; color: var(--slate); margin-bottom: 6px; }
+.empty p { font-size: 0.875rem; line-height: 1.5; }
+
+/* ─── MAP TAB ─── */
+#map-tab {
+  display: none;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+#map-tab.active { display: flex; }
+
+#map-filter-bar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 1000;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+#map-filter-bar select {
+  pointer-events: all;
+  flex: 1;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.8rem;
+  background: white;
+  color: var(--text);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236e7a8a' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 28px;
+  outline: none;
+  min-width: 0;
+}
+
+#map-legend {
+  position: absolute;
+  bottom: calc(var(--safe-bottom) + 14px);
+  left: 10px;
+  z-index: 1000;
+  background: white;
+  border-radius: 10px;
+  padding: 8px 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.legend-row { display: flex; align-items: center; gap: 7px; font-size: 0.72rem; color: var(--text-muted); }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+#leaflet-map { flex: 1; }
+
+/* ─── BOTTOM SHEET ─── */
+#map-sheet {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 2000;
+  background: white;
+  border-radius: 18px 18px 0 0;
+  padding: 0 0 calc(var(--safe-bottom) + 16px);
+  box-shadow: 0 -4px 24px rgba(0,0,0,0.15);
+  transform: translateY(100%);
+  transition: transform 0.28s cubic-bezier(0.34,1.1,0.64,1);
+}
+#map-sheet.open { transform: translateY(0); }
+.sheet-handle {
+  width: 36px; height: 4px; border-radius: 2px;
+  background: var(--mist);
+  margin: 10px auto 14px;
+}
+.sheet-inner { padding: 0 16px 4px; }
+.sheet-mountain { font-family: 'DM Serif Display', serif; font-size: 1.2rem; color: var(--slate); margin-bottom: 2px; }
+.sheet-walk { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 12px; }
+.sheet-status-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sheet-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px; border-radius: 20px;
+  font-size: 0.82rem; font-weight: 500;
+}
+.sheet-toggle-btn {
+  padding: 10px 20px;
+  border-radius: 10px;
+  border: none;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.sheet-toggle-btn:active { transform: scale(0.97); }
+.btn-bag { background: var(--green); color: white; }
+.btn-unbag { background: var(--red-bg); color: var(--red); }
+.sheet-walk-progress {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--mist);
+}
+.sheet-walk-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); margin-bottom: 6px; }
+.sheet-walk-bar { height: 6px; background: var(--mist); border-radius: 3px; overflow: hidden; margin-bottom: 5px; }
+.sheet-walk-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+.sheet-walk-frac { font-size: 0.78rem; color: var(--text-muted); }
+#sheet-close {
+  position: absolute; top: 10px; right: 14px;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--mist); border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: var(--text-muted);
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div class="header-row">
+      <div class="app-title">The <span>Wainwright</span> Tracker</div>
+      <div class="header-pills">
+        <div class="hpill"><strong id="h-done">119</strong> done</div>
+        <div class="hpill"><strong id="h-pct">56%</strong></div>
+      </div>
+    </div>
+    <div class="global-progress">
+      <div class="global-progress-fill" id="global-fill" style="width:56%"></div>
+    </div>
+  </div>
+
+  <div id="nav">
+    <button class="nav-btn active" onclick="showTab('walks-tab',this)">Walks</button>
+    <button class="nav-btn" onclick="showTab('map-tab',this)">Map</button>
+    <button class="nav-btn" onclick="showTab('progress-tab',this)">Progress</button>
+    <button class="nav-btn" onclick="showTab('suggest-tab',this)">Suggest</button>
+  </div>
+
+  <!-- scrollable tabs live here -->
+  <div id="content">
+    <!-- WALKS TAB -->
+    <div id="walks-tab" class="tab active">
+      <div class="search-bar">
+        <input class="search-input" id="search" type="search" placeholder="Search summits or walks…" oninput="renderWalks()">
+        <button class="filter-chip" id="filter-all" onclick="setFilter('all')" style="background:var(--slate);color:white;border-color:var(--slate)">All</button>
+        <button class="filter-chip" id="filter-todo" onclick="setFilter('todo')">To do</button>
+        <button class="filter-chip" id="filter-done" onclick="setFilter('done')">Done</button>
+      </div>
+      <div id="walks-list" style="padding-top:4px"></div>
+    </div>
+
+    <!-- PROGRESS TAB -->
+    <div id="progress-tab" class="tab">
+      <div class="progress-tab-inner" id="progress-inner"></div>
+    </div>
+
+    <!-- SUGGEST TAB -->
+    <div id="suggest-tab" class="tab">
+      <div class="suggestions-inner">
+        <div class="sort-row">
+          <button class="sort-chip active" id="sort-efficient" onclick="setSugSort('efficient')">Most efficient</button>
+          <button class="sort-chip" id="sort-nearest" onclick="setSugSort('nearest')">Nearly done</button>
+          <button class="sort-chip" id="sort-haul" onclick="setSugSort('haul')">Biggest haul</button>
+        </div>
+        <div id="suggest-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAP TAB — outside #content so it can fill remaining height properly -->
+  <div id="map-tab" class="tab">
+    <div id="map-filter-bar">
+      <select id="map-walk-filter" onchange="applyMapFilter()">
+        <option value="">All walks</option>
+      </select>
+      <select id="map-status-filter" onchange="applyMapFilter()">
+        <option value="">All summits</option>
+        <option value="done">Done only</option>
+        <option value="todo">To do only</option>
+      </select>
+    </div>
+    <div id="leaflet-map"></div>
+    <div id="map-legend">
+      <div class="legend-row"><div class="legend-dot" style="background:#2a7a50"></div>Completed</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#b83232"></div>To do</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#d97706;border:2px solid #92400e"></div>Walk in progress</div>
+    </div>
+    <!-- Bottom sheet popup -->
+    <div id="map-sheet">
+      <button id="sheet-close" onclick="closeSheet()">✕</button>
+      <div class="sheet-handle"></div>
+      <div class="sheet-inner">
+        <div class="sheet-mountain" id="sheet-name">—</div>
+        <div class="sheet-walk" id="sheet-walk-name">—</div>
+        <div class="sheet-status-row">
+          <span class="sheet-badge" id="sheet-badge"></span>
+          <button class="sheet-toggle-btn" id="sheet-toggle-btn" onclick="sheetToggle()">Mark done</button>
+        </div>
+        <div class="sheet-walk-progress">
+          <div class="sheet-walk-label">Walk progress</div>
+          <div class="sheet-walk-bar"><div class="sheet-walk-fill" id="sheet-walk-fill"></div></div>
+          <div class="sheet-walk-frac" id="sheet-walk-frac"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const DATA = [{"mountain":"Allen Crags","book":"The Southern Fells","walk":"Great End and Glaramara"},{"mountain":"Angletarn Pikes","book":"The Far Eastern Fells","walk":"Western Martindale Fells"},{"mountain":"Ard Crags","book":"The North Western Fells","walk":"Newlands Watershed"},{"mountain":"Armboth Fell","book":"The Central Fells","walk":"North Central Fells"},{"mountain":"Arnison Crag","book":"The Eastern Fells","walk":"Greater Grisedale Horseshoe"},{"mountain":"Arthur's Pike","book":"The Far Eastern Fells","walk":"Eastern Martindale Fells"},{"mountain":"Bakestall","book":"The Northern Fells","walk":"Back o'Skiddaw"},{"mountain":"Bannerdale Crags","book":"The Northern Fells","walk":"Blencathra Group"},{"mountain":"Barf","book":"The North Western Fells","walk":"Wythop and Lorton Fells"},{"mountain":"Barrow","book":"The North Western Fells","walk":"Coledale Horseshoe"},{"mountain":"Base Brown","book":"The Western Fells","walk":"Great Gable and Neighbours"},{"mountain":"Beda Fell","book":"The Far Eastern Fells","walk":"Western Martindale Fells"},{"mountain":"Binsey","book":"The Northern Fells","walk":"Back o'Skiddaw"},{"mountain":"Birkhouse Moor","book":"The Eastern Fells","walk":"Greater Grisedale Horseshoe"},{"mountain":"Birks","book":"The Eastern Fells","walk":"Greater Grisedale Horseshoe"},{"mountain":"Black Fell","book":"The Southern Fells","walk":"Elterwater Excursion"},{"mountain":"Blake Fell","book":"The Western Fells","walk":"Loweswater Fells"},{"mountain":"Blea Rigg","book":"The Central Fells","walk":"Grasmere and the Langdales"},{"mountain":"Bleaberry Fell","book":"The Central Fells","walk":"North Central Fells"},{"mountain":"Blencathra","book":"The Northern Fells","walk":"Blencathra Group"},{"mountain":"Bonscale Pike","book":"The Far Eastern Fells","walk":"Eastern Martindale Fells"},{"mountain":"Bowfell","book":"The Southern Fells","walk":"Head of Langdale"},{"mountain":"Bowscale Fell","book":"The Northern Fells","walk":"Blencathra Group"},{"mountain":"Brae Fell","book":"The Northern Fells","walk":"Back o'Skiddaw"},{"mountain":"Brandreth","book":"The Western Fells","walk":"Great Gable and Neighbours"},{"mountain":"Branstree","book":"The Far Eastern Fells","walk":"Swindale Round"},{"mountain":"Brim Fell","book":"The Southern Fells","walk":"Coniston Group"},{"mountain":"Brock Crags","book":"The Far Eastern Fells","walk":"Western Martindale Fells"},{"mountain":"Broom Fell","book":"The North Western Fells","walk":"Wythop and Lorton Fells"},{"mountain":"Buckbarrow","book":"The Western Fells","walk":"High Level Tour of Wast Water"},{"mountain":"Burnbank Fell","book":"The Western Fells","walk":"Loweswater Fells"},{"mountain":"Calf Crag","book":"The Central Fells","walk":"Greenburn Round"},{"mountain":"Carl Side","book":"The Northern Fells","walk":"Skiddaw Group"},{"mountain":"Carrock Fell","book":"The Northern Fells","walk":"Back o'Blencathra"},{"mountain":"Castle Crag","book":"The North Western Fells","walk":"Stonethwaite Medley"},{"mountain":"Catbells","book":"The North Western Fells","walk":"Newlands Watershed"},{"mountain":"Catstye Cam","book":"The Eastern Fells","walk":"A Glenridding Circuit"},{"mountain":"Caudale Moor","book":"The Far Eastern Fells","walk":"Kirkstone and Dovedale Circuit"},{"mountain":"Causey Pike","book":"The North Western Fells","walk":"Newlands Watershed"},{"mountain":"Caw Fell","book":"The Western Fells","walk":"Far Western Fells"},{"mountain":"Clough Head","book":"The Eastern Fells","walk":"St John's Vale Skyline"},{"mountain":"Cold Pike","book":"The Southern Fells","walk":"Head of Langdale"},{"mountain":"Coniston Old Man","book":"The Southern Fells","walk":"Coniston Group"},{"mountain":"Crag Fell","book":"The Western Fells","walk":"Far Western Fells"},{"mountain":"Crinkle Crags","book":"The Southern Fells","walk":"Head of Langdale"},{"mountain":"Dale Head","book":"The North Western Fells","walk":"Newlands Watershed"},{"mountain":"Dodd","book":"The Northern Fells","walk":"Skiddaw Group"},{"mountain":"Dollywaggon Pike","book":"The Eastern Fells","walk":"Greater Grisedale Horseshoe"},{"mountain":"Dove Crag","book":"The Eastern Fells","walk":"Greater Fairfield Horseshoe"},{"mountain":"Dow Crag","book":"The Southern Fells","walk":"Coniston Group"},{"mountain":"Eagle Crag","book":"The Central Fells","walk":"Stonethwaite Medley"},{"mountain":"Eel Crag (Crag Hill)","book":"The North Western Fells","walk":"Coledale Horseshoe"},{"mountain":"Esk Pike","book":"The Southern Fells","walk":"Head of Langdale"},{"mountain":"Fairfield","book":"The Eastern Fells","walk":"Greater Fairfield Horseshoe"},{"mountain":"Fellbarrow","book":"The Western Fells","walk":"Low Fell and Fellbarrow"},{"mountain":"Fleetwith Pike","book":"The Western Fells","walk":"Buttermere Marathon"},{"mountain":"Froswick","book":"The Far Eastern Fells","walk":"Greater Kentmere Horseshoe"},{"mountain":"Gavel Fell","book":"The Western Fells","walk":"Loweswater Fells"},{"mountain":"Gibson Knott","book":"The Central Fells","walk":"Greenburn Round"},{"mountain":"Glaramara","book":"The Southern Fells","walk":"Great End and Glaramara"},{"mountain":"Glenridding Dodd","book":"The Eastern Fells","walk":"A Glenridding Circuit"},{"mountain":"Gowbarrow Fell","book":"The Eastern Fells","walk":"Mell Fell Medley"},{"mountain":"Grange Fell","book":"The Central Fells","walk":"Stonethwaite Medley"},{"mountain":"Grasmoor","book":"The North Western Fells","walk":"Whiteside and Grasmoor Round"},{"mountain":"Gray Crag","book":"The Far Eastern Fells","walk":"Greater Kentmere Horseshoe"},{"mountain":"Graystones","book":"The North Western Fells","walk":"Wythop and Lorton Fells"},{"mountain":"Great Borne","book":"The Western Fells","walk":"Buttermere Marathon"},{"mountain":"Great Calva","book":"The Northern Fells","walk":"Back o'Blencathra"},{"mountain":"Great Carrs","book":"The Southern Fells","walk":"Coniston Group"},{"mountain":"Great Cockup","book":"The Northern Fells","walk":"Back o'Skiddaw"},{"mountain":"Great Crag","book":"The Central Fells","walk":"Stonethwaite Medley"},{"mountain":"Great Dodd","book":"The Eastern Fells","walk":"St John's Vale Skyline"},{"mountain":"Great End","book":"The Southern Fells","walk":"Great End and Glaramara"},{"mountain":"Great Gable","book":"The Western Fells","walk":"Great Gable and Neighbours"},{"mountain":"Great Mell Fell","book":"The Eastern Fells","walk":"Mell Fell Medley"},{"mountain":"Great Rigg","book":"The Eastern Fells","walk":"Greater Fairfield Horseshoe"},{"mountain":"Great Sca Fell","book":"The Northern Fells","walk":"Back o'Skiddaw"},{"mountain":"Green Crag","book":"The Southern Fells","walk":"Eskdale Medley"},{"mountain":"Green Gable","book":"The Western Fells","walk":"Great Gable and Neighbours"},{"mountain":"Grey Crag","book":"The Far Eastern Fells","walk":"Swindale Round"},{"mountain":"Grey Friar","book":"The Southern Fells","walk":"Coniston Group"},{"mountain":"Grey Knotts","book":"The Western Fells","walk":"Great Gable and Neighbours"},{"mountain":"Grike","book":"The Western Fells","walk":"Far Western Fells"},{"mountain":"Grisedale Pike","book":"The North Western Fells","walk":"Coledale Horseshoe"},{"mountain":"Hallin Fell","book":"The Far Eastern Fells","walk":"Western Martindale Fells"},{"mountain":"Hard Knott","book":"The Southern Fells","walk":"Eskdale Medley"},{"mountain":"Harrison Stickle","book":"The Central Fells","walk":"Grasmere and the Langdales"},{"mountain":"Hart Crag","book":"The Eastern Fells","walk":"Greater Fairfield Horseshoe"},{"mountain":"Hart Side","book":"The Eastern Fells","walk":"A Glenridding Circuit"},{"mountain":"Harter Fell","book":"The Far Eastern Fells","walk":"Greater Kentmere Horseshoe"},{"mountain":"Harter Fell (Eskdale)","book":"The Southern Fells","walk":"Eskdale Medley"},{"mountain":"Hartsop Above How","book":"The Eastern Fells","walk":"Kirkstone and Dovedale Circuit"},{"mountain":"Hartsop Dodd","book":"The Far Eastern Fells","walk":"Kirkstone and Dovedale Circuit"},{"mountain":"Haycock","book":"The Western Fells","walk":"Far Western Fells"},{"mountain":"Haystacks","book":"The Western Fells","walk":"Buttermere Marathon"},{"mountain":"Helm Crag","book":"The Central Fells","walk":"Greenburn Round"},{"mountain":"Helvellyn","book":"The Eastern Fells","walk":"Greater Grisedale Horseshoe"},{"mountain":"Hen Comb","book":"The Western Fells","walk":"Loweswater Fells"},{"mountain":"Heron Pike","book":"The Eastern Fells","walk":"Greater Fairfield Horseshoe"},{"mountain":"High Crag","book":"The Western Fells","walk":"Buttermere Marathon"},{"mountain":"High Hartsop Dodd","book":"The Eastern Fells","walk":"Kirkstone and Dovedale Circuit"},{"mountain":"High Pike (Caldbeck)","book":"The Northern Fells","walk":"Back o'Blencathra"},{"mountain":"High Pike (Scandale)","book":"The Eastern Fells","walk":"Greater Fairfield Horseshoe"},{"mountain":"High Raise (Langdale)","book":"The Central Fells","walk":"Grasmere and the Langdales"},{"mountain":"High Raise (Martindale)","book":"The Far Eastern Fells","walk":"Eastern Martindale Fells"},{"mountain":"High Rigg","book":"The Central Fells","walk":"St John's Vale Skyline"},{"mountain":"High Seat","book":"The Central Fells","walk":"North Central Fells"},{"mountain":"High Spy","book":"The North Western Fells","walk":"Newlands Watershed"},{"mountain":"High Stile","book":"The Western Fells","walk":"Buttermere Marathon"},{"mountain":"High Street","book":"The Far Eastern Fells","walk":"Greater Kentmere Horseshoe"},{"mountain":"High Tove","book":"The Central Fells","walk":"North Central Fells"},{"mountain":"Hindscarth","book":"The North Western Fells","walk":"Newlands Watershed"},{"mountain":"Holme Fell","book":"The Southern Fells","walk":"Elterwater Excursion"},{"mountain":"Hopegill Head","book":"The North Western Fells","walk":"Whiteside and Grasmoor Round"},{"mountain":"Ill Bell","book":"The Far Eastern Fells","walk":"Greater Kentmere Horseshoe"},{"mountain":"Illgill Head","book":"The Southern Fells","walk":"High Level Tour of Wast Water"},{"mountain":"Kentmere Pike","book":"The Far Eastern Fells","walk":"Greater Kentmere Horseshoe"},{"mountain":"Kidsty Pike","book":"The Far Eastern Fells","walk":"Eastern Martindale Fells"},{"mountain":"Kirk Fell","book":"The Western Fells","walk":"Mosedale Horseshoe"},{"mountain":"Knott","book":"The Northern Fells","walk":"Back o'Blencathra"},{"mountain":"Knott Rigg","book":"The North Western Fells","walk":"Newlands Watershed"},{"mountain":"Lank Rigg","book":"The Western Fells","walk":"Far Western Fells"},{"mountain":"Latrigg","book":"The Northern Fells","walk":"Skiddaw Group"},{"mountain":"Ling Fell","book":"The North Western Fells","walk":"Wythop and Lorton Fells"},{"mountain":"Lingmell","book":"The Southern Fells","walk":"Scafell Group"},{"mountain":"Lingmoor Fell","book":"The Southern Fells","walk":"Elterwater Excursion"},{"mountain":"Little Hart Crag","book":"The Eastern Fells","walk":"Kirkstone and Dovedale Circuit"},{"mountain":"Little Mell Fell","book":"The Eastern Fells","walk":"Mell Fell Medley"},{"mountain":"Loadpot Hill","book":"The Far Eastern Fells","walk":"Eastern Martindale Fells"},{"mountain":"Loft Crag","book":"The Central Fells","walk":"Grasmere and the Langdales"},{"mountain":"Long Side","book":"The Northern Fells","walk":"Skiddaw Group"},{"mountain":"Longlands Fell","book":"The Northern Fells","walk":"Back o'Skiddaw"},{"mountain":"Lonscale Fell","book":"The Northern Fells","walk":"Skiddaw Group"},{"mountain":"Lord's Seat","book":"The North Western Fells","walk":"Wythop and Lorton Fells"},{"mountain":"Loughrigg Fell","book":"The Central Fells","walk":"Elterwater Excursion"},{"mountain":"Low Fell","book":"The Western Fells","walk":"Low Fell and Fellbarrow"},{"mountain":"Low Pike","book":"The Eastern Fells","walk":"Greater Fairfield Horseshoe"},{"mountain":"Maiden Moor","book":"The North Western Fells","walk":"Newlands Watershed"},{"mountain":"Mardale Ill Bell","book":"The Far Eastern Fells","walk":"Greater Kentmere Horseshoe"},{"mountain":"Meal Fell","book":"The Northern Fells","walk":"Back o'Skiddaw"},{"mountain":"Mellbreak","book":"The Western Fells","walk":"Loweswater Fells"},{"mountain":"Middle Dodd","book":"The Eastern Fells","walk":"Kirkstone and Dovedale Circuit"},{"mountain":"Middle Fell","book":"The Western Fells","walk":"High Level Tour of Wast Water"},{"mountain":"Mungrisdale Common","book":"The Northern Fells","walk":"Blencathra Group"},{"mountain":"Nab Scar","book":"The Eastern Fells","walk":"Greater Fairfield Horseshoe"},{"mountain":"Nethermost Pike","book":"The Eastern Fells","walk":"Greater Grisedale Horseshoe"},{"mountain":"Outerside","book":"The North Western Fells","walk":"Coledale Horseshoe"},{"mountain":"Pavey Ark","book":"The Central Fells","walk":"Grasmere and the Langdales"},{"mountain":"Pike O'Blisco","book":"The Southern Fells","walk":"Head of Langdale"},{"mountain":"Pike O'Stickle","book":"The Central Fells","walk":"Grasmere and the Langdales"},{"mountain":"Pillar","book":"The Western Fells","walk":"Mosedale Horseshoe"},{"mountain":"Place Fell","book":"The Far Eastern Fells","walk":"Western Martindale Fells"},{"mountain":"Raise","book":"The Eastern Fells","walk":"A Glenridding Circuit"},{"mountain":"Rampsgill Head","book":"The Far Eastern Fells","walk":"Eastern Martindale Fells"},{"mountain":"Rannerdale Knotts","book":"The North Western Fells","walk":"Whiteside and Grasmoor Round"},{"mountain":"Raven Crag","book":"The Central Fells","walk":"North Central Fells"},{"mountain":"Red Pike (Buttermere)","book":"The Western Fells","walk":"Buttermere Marathon"},{"mountain":"Red Pike (Wasdale)","book":"The Western Fells","walk":"Mosedale Horseshoe"},{"mountain":"Red Screes","book":"The Eastern Fells","walk":"Kirkstone and Dovedale Circuit"},{"mountain":"Rest Dodd","book":"The Far Eastern Fells","walk":"Eastern Martindale Fells"},{"mountain":"Robinson","book":"The North Western Fells","walk":"Newlands Watershed"},{"mountain":"Rossett Pike","book":"The Southern Fells","walk":"Head of Langdale"},{"mountain":"Rosthwaite Fell","book":"The Southern Fells","walk":"Great End and Glaramara"},{"mountain":"Sail","book":"The North Western Fells","walk":"Coledale Horseshoe"},{"mountain":"Sale Fell","book":"The North Western Fells","walk":"Wythop and Lorton Fells"},{"mountain":"Sallows","book":"The Far Eastern Fells","walk":"Troutbeck Medley"},{"mountain":"Scafell","book":"The Southern Fells","walk":"Scafell Group"},{"mountain":"Scafell Pike","book":"The Southern Fells","walk":"Scafell Group"},{"mountain":"Scar Crags","book":"The North Western Fells","walk":"Newlands Watershed"},{"mountain":"Scoat Fell","book":"The Western Fells","walk":"Mosedale Horseshoe"},{"mountain":"Seat Sandal","book":"The Eastern Fells","walk":"Greater Grisedale Horseshoe"},{"mountain":"Seatallan","book":"The Western Fells","walk":"High Level Tour of Wast Water"},{"mountain":"Seathwaite Fell","book":"The Southern Fells","walk":"Great End and Glaramara"},{"mountain":"Selside Pike","book":"The Far Eastern Fells","walk":"Swindale Round"},{"mountain":"Sergeant Man","book":"The Central Fells","walk":"Grasmere and the Langdales"},{"mountain":"Sergeant's Crag","book":"The Central Fells","walk":"Stonethwaite Medley"},{"mountain":"Sheffield Pike","book":"The Eastern Fells","walk":"A Glenridding Circuit"},{"mountain":"Shipman Knotts","book":"The Far Eastern Fells","walk":"Greater Kentmere Horseshoe"},{"mountain":"Silver How","book":"The Central Fells","walk":"Grasmere and the Langdales"},{"mountain":"Skiddaw","book":"The Northern Fells","walk":"Skiddaw Group"},{"mountain":"Skiddaw Little Man","book":"The Northern Fells","walk":"Skiddaw Group"},{"mountain":"Slight Side","book":"The Southern Fells","walk":"Scafell Group"},{"mountain":"Sour Howes","book":"The Far Eastern Fells","walk":"Troutbeck Medley"},{"mountain":"Souther Fell","book":"The Northern Fells","walk":"Blencathra Group"},{"mountain":"St Sunday Crag","book":"The Eastern Fells","walk":"Greater Grisedale Horseshoe"},{"mountain":"Starling Dodd","book":"The Western Fells","walk":"Buttermere Marathon"},{"mountain":"Steel Fell","book":"The Central Fells","walk":"Greenburn Round"},{"mountain":"Steel Knotts","book":"The Far Eastern Fells","walk":"Western Martindale Fells"},{"mountain":"Steeple","book":"The Western Fells","walk":"Mosedale Horseshoe"},{"mountain":"Stone Arthur","book":"The Eastern Fells","walk":"Greater Fairfield Horseshoe"},{"mountain":"Stybarrow Dodd","book":"The Eastern Fells","walk":"St John's Vale Skyline"},{"mountain":"Swirl How","book":"The Southern Fells","walk":"Coniston Group"},{"mountain":"Tarn Crag (Easedale)","book":"The Central Fells","walk":"Grasmere and the Langdales"},{"mountain":"Tarn Crag (Londsleddale)","book":"The Far Eastern Fells","walk":"Swindale Round"},{"mountain":"The Knott","book":"The Far Eastern Fells","walk":"Eastern Martindale Fells"},{"mountain":"The Nab","book":"The Far Eastern Fells","walk":"Eastern Martindale Fells"},{"mountain":"Thornthwaite Crag","book":"The Far Eastern Fells","walk":"Greater Kentmere Horseshoe"},{"mountain":"Thunacar Knott","book":"The Central Fells","walk":"Grasmere and the Langdales"},{"mountain":"Troutbeck Tongue","book":"The Far Eastern Fells","walk":"Troutbeck Medley"},{"mountain":"Ullock Pike","book":"The Northern Fells","walk":"Skiddaw Group"},{"mountain":"Ullscarf","book":"The Central Fells","walk":"Stonethwaite Medley"},{"mountain":"Walla Crag","book":"The Central Fells","walk":"North Central Fells"},{"mountain":"Wandope","book":"The North Western Fells","walk":"Whiteside and Grasmoor Round"},{"mountain":"Wansfell","book":"The Far Eastern Fells","walk":"Troutbeck Medley"},{"mountain":"Watsons Dodd","book":"The Eastern Fells","walk":"St John's Vale Skyline"},{"mountain":"Wether Hill","book":"The Far Eastern Fells","walk":"Eastern Martindale Fells"},{"mountain":"Wetherlam","book":"The Southern Fells","walk":"Coniston Group"},{"mountain":"Whin Rigg","book":"The Southern Fells","walk":"High Level Tour of Wast Water"},{"mountain":"Whinlatter","book":"The North Western Fells","walk":"Wythop and Lorton Fells"},{"mountain":"White Side","book":"The Eastern Fells","walk":"A Glenridding Circuit"},{"mountain":"Whiteless Pike","book":"The North Western Fells","walk":"Whiteside and Grasmoor Round"},{"mountain":"Whiteside","book":"The North Western Fells","walk":"Whiteside and Grasmoor Round"},{"mountain":"Yewbarrow","book":"The Western Fells","walk":"Mosedale Horseshoe"},{"mountain":"Yoke","book":"The Far Eastern Fells","walk":"Greater Kentmere Horseshoe"}];
+
+// Initial completion state from spreadsheet
+const INITIAL_DONE = new Set(["Ard Crags","Armboth Fell","Arthur's Pike","Bannerdale Crags","Barf","Barrow","Binsey","Birkhouse Moor","Black Fell","Bleaberry Fell","Blencathra","Bonscale Pike","Bowfell","Bowscale Fell","Brae Fell","Branstree","Brim Fell","Broom Fell","Calf Crag","Carl Side","Catbells","Causey Pike","Coniston Old Man","Dove Crag","Dow Crag","Eel Crag (Crag Hill)","Esk Pike","Fairfield","Froswick","Gibson Knott","Grasmoor","Graystones","Great Carrs","Great Cockup","Great End","Great Rigg","Great Sca Fell","Green Crag","Grey Crag","Grey Friar","Grisedale Pike","Hallin Fell","Harrison Stickle","Hart Crag","Harter Fell","Hartsop Above How","Haystacks","Helm Crag","Helvellyn","Heron Pike","High Crag","High Hartsop Dodd","High Pike (Scandale)","High Raise (Martindale)","High Rigg","High Seat","High Spy","High Stile","High Street","High Tove","Holme Fell","Hopegill Head","Ill Bell","Kentmere Pike","Kidsty Pike","Knott Rigg","Ling Fell","Lingmell","Little Hart Crag","Loadpot Hill","Loft Crag","Longlands Fell","Lord's Seat","Loughrigg Fell","Low Pike","Maiden Moor","Mardale Ill Bell","Meal Fell","Middle Dodd","Mungrisdale Common","Nab Scar","Outerside","Pavey Ark","Pike O'Stickle","Raise","Rampsgill Head","Raven Crag","Red Pike (Buttermere)","Red Screes","Sail","Sale Fell","Sallows","Scafell","Scafell Pike","Scar Crags","Selside Pike","Shipman Knotts","Silver How","Skiddaw","Skiddaw Little Man","Slight Side","Sour Howes","Souther Fell","Steel Fell","Steel Knotts","Swirl How","Tarn Crag (Londsleddale)","The Knott","Thornthwaite Crag","Thunacar Knott","Troutbeck Tongue","Wandope","Wether Hill","Wetherlam","Whinlatter","White Side","Whiteless Pike","Whiteside","Yoke"]);
+
+// ── IndexedDB persistence ──
+let completed = new Set();
+const DB_NAME = 'wainwright-db', STORE = 'summits', DB_VER = 1;
+let db;
+
+function openDB() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, {keyPath: 'name'});
+    };
+    req.onsuccess = e => { db = e.target.result; res(db); };
+    req.onerror = () => rej(req.error);
+  });
+}
+
+function loadCompleted() {
+  return new Promise(res => {
+    const tx = db.transaction(STORE, 'readonly');
+    const store = tx.objectStore(STORE);
+    const req = store.getAll();
+    req.onsuccess = () => {
+      const rows = req.result;
+      if (rows.length === 0) {
+        // First run: seed from initial spreadsheet state
+        completed = new Set(INITIAL_DONE);
+        saveAll().then(res);
+      } else {
+        completed = new Set(rows.filter(r => r.done).map(r => r.name));
+        res();
+      }
+    };
+    req.onerror = () => { completed = new Set(INITIAL_DONE); res(); };
+  });
+}
+
+function saveAll() {
+  return new Promise(res => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    DATA.forEach(m => store.put({name: m.mountain, done: completed.has(m.mountain)}));
+    tx.oncomplete = res;
+  });
+}
+
+function toggleSummit(name) {
+  if (completed.has(name)) completed.delete(name); else completed.add(name);
+  const tx = db.transaction(STORE, 'readwrite');
+  tx.objectStore(STORE).put({name, done: completed.has(name)});
+  updateHeader();
+  showToast(completed.has(name) ? `✓ ${name} bagged!` : `${name} unmarked`);
+}
+
+// ── State ──
+let filterMode = 'all';
+let sugSort = 'efficient';
+const openWalks = new Set();
+
+function walksData() {
+  const map = {};
+  DATA.forEach(m => {
+    if (!map[m.walk]) map[m.walk] = {walk: m.walk, book: m.book, mountains: [], done: 0, total: 0};
+    map[m.walk].mountains.push(m);
+    map[m.walk].total++;
+    if (completed.has(m.mountain)) map[m.walk].done++;
+  });
+  return Object.values(map).sort((a,b) => a.walk.localeCompare(b.walk));
+}
+
+function updateHeader() {
+  const done = completed.size;
+  const pct = Math.round((done / DATA.length) * 100);
+  document.getElementById('h-done').textContent = done;
+  document.getElementById('h-pct').textContent = pct + '%';
+  document.getElementById('global-fill').style.width = pct + '%';
+}
+
+function setFilter(f) {
+  filterMode = f;
+  ['all','todo','done'].forEach(x => {
+    const el = document.getElementById('filter-'+x);
+    if (x === f) { el.style.background='var(--slate)'; el.style.color='white'; el.style.borderColor='var(--slate)'; }
+    else { el.style.background='white'; el.style.color='var(--text-muted)'; el.style.borderColor='var(--mist)'; }
+  });
+  renderWalks();
+}
+
+function renderWalks() {
+  const query = document.getElementById('search').value.toLowerCase().trim();
+  const walks = walksData();
+  const container = document.getElementById('walks-list');
+
+  const filtered = walks.map(w => {
+    let mountains = w.mountains;
+    if (filterMode === 'done') mountains = mountains.filter(m => completed.has(m.mountain));
+    if (filterMode === 'todo') mountains = mountains.filter(m => !completed.has(m.mountain));
+    if (query) {
+      mountains = mountains.filter(m =>
+        m.mountain.toLowerCase().includes(query) || w.walk.toLowerCase().includes(query)
+      );
+    }
+    return {...w, filtered: mountains};
+  }).filter(w => w.filtered.length > 0);
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty"><div class="empty-icon">🏔</div><h3>No results</h3><p>Try a different search or filter.</p></div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map(w => {
+    const pct = Math.round((w.done / w.total) * 100);
+    const isOpen = openWalks.has(w.walk);
+    const statusClass = w.done === w.total ? 'badge-complete' : w.done > 0 ? 'badge-partial' : 'badge-todo';
+    const fillColor = w.done === w.total ? 'var(--green)' : w.done > 0 ? 'var(--amber)' : 'var(--red)';
+    const peaks = w.filtered.map(m => {
+      const done = completed.has(m.mountain);
+      return `<div class="summit-item" onclick="toggle('${m.mountain.replace(/'/g,"\\'")}', this)">
+        <div class="summit-check ${done?'done':''}">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><polyline points="2,7 6,11 12,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="summit-info">
+          <div class="summit-name ${done?'done':''}">${m.mountain}</div>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="walk-group" style="margin-top:12px">
+      <div class="walk-header ${isOpen?'open':''}" onclick="toggleWalk('${w.walk.replace(/'/g,"\\'")}')">
+        <div class="walk-header-left">
+          <div class="walk-name">${w.walk}</div>
+          <div class="walk-book">${w.book}</div>
+        </div>
+        <div class="walk-header-right">
+          <div>
+            <div class="walk-mini-progress"><div class="walk-mini-fill" style="width:${pct}%;background:${fillColor}"></div></div>
+          </div>
+          <span class="walk-count-badge ${statusClass}">${w.done}/${w.total}</span>
+          <svg class="chevron ${isOpen?'open':''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+      </div>
+      <div class="summit-list ${isOpen?'open':''}" id="walk-${w.walk.replace(/[^a-z0-9]/gi,'_')}">${peaks}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleWalk(name) {
+  if (openWalks.has(name)) openWalks.delete(name); else openWalks.add(name);
+  renderWalks();
+}
+
+function toggle(name, el) {
+  toggleSummit(name);
+  const check = el.querySelector('.summit-check');
+  const label = el.querySelector('.summit-name');
+  const isDone = completed.has(name);
+  check.classList.toggle('done', isDone);
+  label.classList.toggle('done', isDone);
+  // Refresh badges without full re-render
+  const walkEl = el.closest('.walk-group');
+  if (walkEl) {
+    const walk = walksData().find(w => w.mountains.some(m => m.mountain === name));
+    if (walk) {
+      const badge = walkEl.querySelector('.walk-count-badge');
+      const mini = walkEl.querySelector('.walk-mini-fill');
+      if (badge) {
+        badge.textContent = `${walk.done}/${walk.total}`;
+        badge.className = 'walk-count-badge ' + (walk.done === walk.total ? 'badge-complete' : walk.done > 0 ? 'badge-partial' : 'badge-todo');
+      }
+      const pct = Math.round((walk.done/walk.total)*100);
+      const fill = walk.done === walk.total ? 'var(--green)' : walk.done > 0 ? 'var(--amber)' : 'var(--red)';
+      if (mini) { mini.style.width = pct+'%'; mini.style.background = fill; }
+    }
+  }
+}
+
+function renderProgress() {
+  const done = completed.size;
+  const left = DATA.length - done;
+  const pct = Math.round((done / DATA.length) * 100);
+  const walks = walksData();
+  const cWalks = walks.filter(w => w.done === w.total).length;
+
+  const bookData = {};
+  DATA.forEach(m => {
+    if (!bookData[m.book]) bookData[m.book] = {done:0, total:0};
+    bookData[m.book].total++;
+    if (completed.has(m.mountain)) bookData[m.book].done++;
+  });
+
+  const bookCards = Object.entries(bookData)
+    .sort((a,b) => (b[1].done/b[1].total) - (a[1].done/a[1].total))
+    .map(([book, d]) => {
+      const p = Math.round((d.done/d.total)*100);
+      const fill = d.done === d.total ? 'var(--green)' : d.done > 0 ? 'var(--orange)' : 'var(--red)';
+      return `<div class="book-card">
+        <div class="book-header">
+          <div class="book-title">${book.replace('The ','')}</div>
+          <div class="book-frac">${d.done}/${d.total} · ${p}%</div>
+        </div>
+        <div class="book-bar"><div class="book-fill" style="width:${p}%;background:${fill}"></div></div>
+      </div>`;
+    }).join('');
+
+  document.getElementById('progress-inner').innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-card accent">
+        <div class="stat-val">${done}</div>
+        <div class="stat-label">Summits done</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">${pct}%</div>
+        <div class="stat-label">Complete</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">${left}</div>
+        <div class="stat-label">Remaining</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">${cWalks}</div>
+        <div class="stat-label">Full walks done</div>
+      </div>
+    </div>
+    <div class="section-label">Progress by book</div>
+    ${bookCards}
+  `;
+}
+
+function setSugSort(s) {
+  sugSort = s;
+  ['efficient','nearest','haul'].forEach(x => {
+    document.getElementById('sort-'+x).classList.toggle('active', x===s);
+  });
+  renderSuggestions();
+}
+
+function renderSuggestions() {
+  const walks = walksData().filter(w => w.done < w.total);
+  let sorted = [...walks];
+  if (sugSort === 'efficient') sorted.sort((a,b) => (a.total-a.done) - (b.total-b.done) || (b.done/b.total) - (a.done/a.total));
+  else if (sugSort === 'nearest') sorted.sort((a,b) => (b.done/b.total) - (a.done/a.total));
+  else sorted.sort((a,b) => (b.total-b.done) - (a.total-a.done));
+
+  const maxLeft = Math.max(...sorted.map(w => w.total - w.done));
+  document.getElementById('suggest-list').innerHTML = sorted.map((w, i) => {
+    const left = w.total - w.done;
+    const pct = Math.round((w.done/w.total)*100);
+    const effW = Math.round(((maxLeft - left) / maxLeft) * 100);
+    const statusClass = left <= 2 ? 'badge-complete' : left <= 4 ? 'badge-partial' : 'badge-todo';
+    const peaks = w.mountains.map(m => {
+      const d = completed.has(m.mountain);
+      return `<span class="peak-tag ${d?'peak-done':'peak-todo'}">${d?'✓ ':''}${m.mountain}</span>`;
+    }).join('');
+    return `<div class="sug-card ${i<3?'top':''}">
+      <div class="sug-top-row">
+        <div class="sug-walk-name">${w.walk}</div>
+        <span class="sug-badge ${statusClass}">${left} left</span>
+      </div>
+      <div class="sug-book">${w.book}</div>
+      <div class="sug-peaks">${peaks}</div>
+      <div class="sug-footer">
+        <div class="sug-stat"><strong>${pct}%</strong> done</div>
+        <div class="sug-prog-bar"><div class="sug-prog-fill" style="width:${effW}%"></div></div>
+        <div class="sug-stat">${w.total} tops total</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function showTab(id, btn) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  const isMap = id === 'map-tab';
+  const content = document.getElementById('content');
+  const mapTab = document.getElementById('map-tab');
+
+  // Hide/show content vs map
+  if (isMap) {
+    content.classList.add('hidden');
+    mapTab.classList.add('active');
+    // Deactivate all tabs inside content
+    document.querySelectorAll('#content .tab').forEach(t => t.classList.remove('active'));
+    initMap();
+    setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 50);
+  } else {
+    content.classList.remove('hidden');
+    mapTab.classList.remove('active');
+    document.querySelectorAll('#content .tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    if (id === 'progress-tab') renderProgress();
+    if (id === 'suggest-tab') renderSuggestions();
+  }
+}
+
+// ── MAP ──
+const COORDS = {"Allen Crags":[54.466367,-3.179175],"Angletarn Pikes":[54.525312,-2.907999],"Ard Crags":[54.566938,-3.228123],"Armboth Fell":[54.532026,-3.089686],"Arnison Crag":[54.526364,-2.938524],"Arthur's Pike":[54.578435,-2.835799],"Bakestall":[54.667426,-3.139049],"Bannerdale Crags":[54.65195,-3.031747],"Barf":[54.629665,-3.218084],"Barrow":[54.58566,-3.19752],"Base Brown":[54.492581,-3.197777],"Beda Fell":[54.54649,-2.884399],"Binsey":[54.708795,-3.204188],"Birkhouse Moor":[54.535042,-2.98532],"Birks":[54.520702,-2.959051],"Black Fell":[54.405503,-3.017955],"Blake Fell":[54.564569,-3.377198],"Blea Rigg":[54.461076,-3.078806],"Bleaberry Fell":[54.56637,-3.106162],"Blencathra":[54.63995,-3.049773],"Bonscale Pike":[54.573028,-2.846919],"Bowfell":[54.447834,-3.166212],"Bowscale Fell":[54.665538,-3.035037],"Brae Fell":[54.70642,-3.105361],"Brandreth":[54.496479,-3.214274],"Branstree":[54.482402,-2.807168],"Brim Fell":[54.377283,-3.124197],"Brock Crags":[54.5149,-2.902593],"Broom Fell":[54.633407,-3.249491],"Buckbarrow":[54.443156,-3.334275],"Burnbank Fell":[54.575943,-3.37834],"Calf Crag":[54.484231,-3.079493],"Carl Side":[54.642389,-3.155984],"Carrock Fell":[54.693484,-3.02287],"Castle Crag":[54.533181,-3.161612],"Catbells":[54.568316,-3.1707],"Catstye Cam":[54.533472,-3.008928],"Caudale Moor":[54.4912,-2.9099],"Causey Pike":[54.576825,-3.210149],"Caw Fell":[54.486868,-3.341256],"Clough Head":[54.593661,-3.032362],"Cold Pike":[54.4226,-3.137582],"Coniston Old Man":[54.3684,-3.1215],"Crag Fell":[54.516708,-3.396072],"Crinkle Crags":[54.433704,-3.159813],"Dale Head":[54.527238,-3.202284],"Dodd":[54.63561,-3.172122],"Dollywaggon Pike":[54.508693,-3.011175],"Dove Crag":[54.4854,-2.96693],"Dow Crag":[54.3703,-3.136659],"Eagle Crag":[54.499056,-3.12048],"Eel Crag (Crag Hill)":[54.571771,-3.250235],"Esk Pike":[54.457172,-3.179219],"Fairfield":[54.497072,-2.991633],"Fellbarrow":[54.60582,-3.344699],"Fleetwith Pike":[54.516562,-3.22818],"Froswick":[54.468949,-2.872959],"Gavel Fell":[54.552984,-3.366804],"Gibson Knott":[54.48107,-3.055825],"Glaramara":[54.483839,-3.165338],"Glenridding Dodd":[54.54947,-2.959246],"Gowbarrow Fell":[54.58811,-2.918201],"Grange Fell":[54.536399,-3.137963],"Grasmoor":[54.571635,-3.277905],"Gray Crag":[54.497475,-2.885379],"Graystones":[54.627991,-3.277642],"Great Borne":[54.534903,-3.355442],"Great Calva":[54.670761,-3.101073],"Great Carrs":[54.398777,-3.124738],"Great Cockup":[54.689677,-3.128766],"Great Crag":[54.522189,-3.129333],"Great Dodd":[54.575689,-3.019377],"Great End":[54.464949,-3.194532],"Great Gable":[54.482084,-3.219296],"Great Mell Fell":[54.619837,-2.935657],"Great Rigg":[54.484906,-2.995676],"Great Sca Fell":[54.695145,-3.100989],"Green Crag":[54.373688,-3.232801],"Green Gable":[54.485699,-3.213769],"Grey Crag":[54.457874,-2.777191],"Grey Friar":[54.39333,-3.14107],"Grey Knotts":[54.502362,-3.210186],"Grike":[54.513766,-3.41488],"Grisedale Pike":[54.591745,-3.242071],"Hallin Fell":[54.570412,-2.878498],"Hard Knott":[54.411026,-3.185029],"Harrison Stickle":[54.456898,-3.109455],"Hart Crag":[54.492259,-2.975615],"Hart Side":[54.568719,-2.992938],"Harter Fell":[54.476414,-2.835323],"Harter Fell (Eskdale)":[54.386898,-3.204538],"Hartsop Above How":[54.4996,-2.9628],"Hartsop Dodd":[54.5073,-2.8955],"Haycock":[54.473,-3.3014],"Haystacks":[54.5082,-3.2348],"Helm Crag":[54.4706,-3.0444],"Helvellyn":[54.5271,-3.0161],"Hen Comb":[54.5523,-3.3583],"Heron Pike":[54.4844,-2.9777],"High Crag":[54.5174,-3.2637],"High Hartsop Dodd":[54.4902,-2.9373],"High Pike (Caldbeck)":[54.7069,-3.0481],"High Pike (Scandale)":[54.4808,-2.9691],"High Raise (Langdale)":[54.4815,-3.0939],"High Raise (Martindale)":[54.5513,-2.8569],"High Rigg":[54.589,-3.0726],"High Seat":[54.5756,-3.0958],"High Spy":[54.533,-3.1669],"High Stile":[54.5108,-3.2764],"High Street":[54.4921,-2.8414],"High Tove":[54.5505,-3.0979],"Hindscarth":[54.528,-3.2007],"Holme Fell":[54.4069,-3.0263],"Hopegill Head":[54.5815,-3.2637],"Ill Bell":[54.4711,-2.8696],"Illgill Head":[54.4265,-3.3286],"Kentmere Pike":[54.4663,-2.8544],"Kidsty Pike":[54.5157,-2.8367],"Kirk Fell":[54.482,-3.2632],"Knott":[54.686,-3.0623],"Knott Rigg":[54.564,-3.2209],"Lank Rigg":[54.498,-3.4162],"Latrigg":[54.6117,-3.1272],"Ling Fell":[54.6283,-3.2796],"Lingmell":[54.464,-3.2286],"Lingmoor Fell":[54.4296,-3.0528],"Little Hart Crag":[54.4866,-2.9525],"Little Mell Fell":[54.6047,-2.9178],"Loadpot Hill":[54.5584,-2.8389],"Loft Crag":[54.4541,-3.1118],"Long Side":[54.6436,-3.1559],"Longlands Fell":[54.7028,-3.1323],"Lonscale Fell":[54.6406,-3.1244],"Lord's Seat":[54.628,-3.2259],"Loughrigg Fell":[54.4319,-3.0088],"Low Fell":[54.601,-3.3485],"Low Pike":[54.4976,-2.9645],"Maiden Moor":[54.5492,-3.167],"Mardale Ill Bell":[54.4786,-2.8493],"Meal Fell":[54.6836,-3.1317],"Mellbreak":[54.5676,-3.3562],"Middle Dodd":[54.4924,-2.949],"Middle Fell":[54.4343,-3.3463],"Mungrisdale Common":[54.6451,-3.0522],"Nab Scar":[54.4813,-2.9781],"Nethermost Pike":[54.5254,-3.021],"Outerside":[54.5766,-3.2296],"Pavey Ark":[54.458,-3.1121],"Pike O'Blisco":[54.4216,-3.1474],"Pike O'Stickle":[54.4564,-3.1222],"Pillar":[54.4854,-3.278],"Place Fell":[54.5527,-2.9052],"Raise":[54.5299,-3.0212],"Rampsgill Head":[54.5259,-2.8466],"Rannerdale Knotts":[54.5498,-3.2929],"Raven Crag":[54.5627,-3.0875],"Red Pike (Buttermere)":[54.5154,-3.2723],"Red Pike (Wasdale)":[54.4648,-3.293],"Red Screes":[54.4757,-2.9274],"Rest Dodd":[54.516,-2.8588],"Robinson":[54.535,-3.2194],"Rossett Pike":[54.452,-3.1618],"Rosthwaite Fell":[54.497,-3.1515],"Sail":[54.5701,-3.2347],"Sale Fell":[54.6278,-3.2409],"Sallows":[54.4345,-2.9037],"Scafell":[54.4484,-3.2117],"Scafell Pike":[54.4543,-3.2113],"Scar Crags":[54.5714,-3.2299],"Scoat Fell":[54.4763,-3.2974],"Seat Sandal":[54.5065,-3.0338],"Seatallan":[54.4297,-3.3353],"Seathwaite Fell":[54.4665,-3.188],"Selside Pike":[54.4898,-2.7981],"Sergeant Man":[54.4697,-3.0928],"Sergeant's Crag":[54.4959,-3.1178],"Sheffield Pike":[54.5479,-2.9769],"Shipman Knotts":[54.4593,-2.866],"Silver How":[54.4352,-3.0525],"Skiddaw":[54.6534,-3.1478],"Skiddaw Little Man":[54.6463,-3.1394],"Slight Side":[54.44,-3.2228],"Sour Howes":[54.4329,-2.9113],"Souther Fell":[54.6497,-3.0365],"St Sunday Crag":[54.5338,-2.9696],"Starling Dodd":[54.5178,-3.3436],"Steel Fell":[54.4795,-3.0521],"Steel Knotts":[54.5481,-2.8853],"Steeple":[54.4752,-3.2993],"Stone Arthur":[54.4872,-2.9748],"Stybarrow Dodd":[54.5638,-3.0306],"Swirl How":[54.3898,-3.1226],"Tarn Crag (Easedale)":[54.4721,-3.0544],"Tarn Crag (Londsleddale)":[54.4867,-2.7906],"The Knott":[54.5215,-2.843],"The Nab":[54.541,-2.8742],"Thornthwaite Crag":[54.4848,-2.853],"Thunacar Knott":[54.4638,-3.1076],"Troutbeck Tongue":[54.4231,-2.9142],"Ullock Pike":[54.6491,-3.1541],"Ullscarf":[54.5143,-3.0949],"Walla Crag":[54.5782,-3.0986],"Wandope":[54.5644,-3.2581],"Wansfell":[54.438194,-2.921751],"Watsons Dodd":[54.5714,-3.035],"Wether Hill":[54.5526,-2.8393],"Wetherlam":[54.3885,-3.1108],"Whin Rigg":[54.4151,-3.3327],"Whinlatter":[54.6207,-3.2427],"White Side":[54.5405,-3.0294],"Whiteless Pike":[54.5573,-3.2594],"Whiteside":[54.5795,-3.2788],"Yewbarrow":[54.4557,-3.2974],"Yoke":[54.4617,-2.8706]};
+
+let leafletMap = null;
+let allMarkers = [];
+let sheetMountain = null;
+
+// Walk colour palette — 36 walks, cycling through distinct hues
+const WALK_COLORS = ["#e63946","#457b9d","#2a9d8f","#e9c46a","#f4a261","#264653","#6a4c93","#1982c4","#8ac926","#ff595e","#6a994e","#bc6c25","#0077b6","#a8dadc","#c77dff","#4cc9f0","#f72585","#3a0ca3","#7209b7","#560bad","#480ca8","#3f37c9","#4361ee","#4895ef","#4cc9f0","#e07a5f","#3d405b","#81b29a","#f2cc8f","#264653","#2a9d8f","#e9c46a","#f4a261","#e76f51","#606c38","#283618"];
+
+function walkColor(walkName) {
+  const walks = [...new Set(DATA.map(d => d.walk))].sort();
+  const idx = walks.indexOf(walkName) % WALK_COLORS.length;
+  return WALK_COLORS[idx];
+}
+
+function makeMarkerIcon(mountain) {
+  const done = completed.has(mountain.mountain);
+  const walk = walksData().find(w => w.walk === mountain.walk);
+  const walkDone = walk && walk.done === walk.total;
+  const partial = walk && walk.done > 0 && walk.done < walk.total;
+  const color = done ? '#2a7a50' : (partial ? '#d97706' : '#b83232');
+  const border = done ? '#1a5c38' : (partial ? '#92400e' : '#7a1f1f');
+  const size = done ? 11 : 10;
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2px solid ${border};box-shadow:0 1px 4px rgba(0,0,0,0.35);"></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size/2, size/2]
+  });
+}
+
+function initMap() {
+  if (leafletMap) return; // already initialised
+
+  leafletMap = L.map('leaflet-map', {
+    center: [54.52, -3.08],
+    zoom: 10,
+    zoomControl: true,
+    attributionControl: true
+  });
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 17
+  }).addTo(leafletMap);
+
+  // Populate walk filter
+  const sel = document.getElementById('map-walk-filter');
+  const walks = [...new Set(DATA.map(d => d.walk))].sort();
+  walks.forEach(w => {
+    const o = document.createElement('option');
+    o.value = w; o.textContent = w;
+    sel.appendChild(o);
+  });
+
+  buildMarkers();
+}
+
+function buildMarkers() {
+  // Remove existing
+  allMarkers.forEach(m => leafletMap.removeLayer(m.marker));
+  allMarkers = [];
+
+  const walkFilter = document.getElementById('map-walk-filter').value;
+  const statusFilter = document.getElementById('map-status-filter').value;
+
+  DATA.forEach(m => {
+    const coords = COORDS[m.mountain];
+    if (!coords) return;
+    if (walkFilter && m.walk !== walkFilter) return;
+    const done = completed.has(m.mountain);
+    if (statusFilter === 'done' && !done) return;
+    if (statusFilter === 'todo' && done) return;
+
+    const marker = L.marker(coords, { icon: makeMarkerIcon(m) });
+    marker.on('click', () => openSheet(m.mountain));
+    marker.addTo(leafletMap);
+    allMarkers.push({ marker, mountain: m.mountain });
+  });
+}
+
+function applyMapFilter() {
+  buildMarkers();
+}
+
+function refreshMarker(mountainName) {
+  const entry = allMarkers.find(e => e.mountain === mountainName);
+  if (entry) {
+    const m = DATA.find(d => d.mountain === mountainName);
+    entry.marker.setIcon(makeMarkerIcon(m));
+  }
+}
+
+function openSheet(mountainName) {
+  sheetMountain = mountainName;
+  const m = DATA.find(d => d.mountain === mountainName);
+  const done = completed.has(mountainName);
+  const walk = walksData().find(w => w.walk === m.walk);
+
+  document.getElementById('sheet-name').textContent = mountainName;
+  document.getElementById('sheet-walk-name').textContent = m.walk + ' · ' + m.book;
+
+  const badge = document.getElementById('sheet-badge');
+  if (done) {
+    badge.textContent = '✓ Completed';
+    badge.style.cssText = 'background:var(--green-bg);color:var(--green);display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:0.82rem;font-weight:500;';
+  } else {
+    badge.textContent = '○ Not yet done';
+    badge.style.cssText = 'background:var(--red-bg);color:var(--red);display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:0.82rem;font-weight:500;';
+  }
+
+  const btn = document.getElementById('sheet-toggle-btn');
+  if (done) {
+    btn.textContent = 'Mark undone';
+    btn.className = 'sheet-toggle-btn btn-unbag';
+  } else {
+    btn.textContent = 'Mark done ✓';
+    btn.className = 'sheet-toggle-btn btn-bag';
+  }
+
+  if (walk) {
+    const pct = Math.round((walk.done / walk.total) * 100);
+    const fill = walk.done === walk.total ? 'var(--green)' : walk.done > 0 ? 'var(--amber)' : 'var(--red)';
+    document.getElementById('sheet-walk-fill').style.width = pct + '%';
+    document.getElementById('sheet-walk-fill').style.background = fill;
+    document.getElementById('sheet-walk-frac').textContent = `${walk.done} of ${walk.total} summits done`;
+  }
+
+  document.getElementById('map-sheet').classList.add('open');
+}
+
+function closeSheet() {
+  document.getElementById('map-sheet').classList.remove('open');
+  sheetMountain = null;
+}
+
+function sheetToggle() {
+  if (!sheetMountain) return;
+  toggleSummit(sheetMountain);
+  updateHeader();
+  // Refresh the sheet
+  openSheet(sheetMountain);
+  // Update the marker icon
+  refreshMarker(sheetMountain);
+  // Rebuild markers if status filter is active
+  const statusFilter = document.getElementById('map-status-filter') && document.getElementById('map-status-filter').value;
+  if (statusFilter) buildMarkers();
+}
+
+// ── Boot ──
+openDB().then(loadCompleted).then(() => {
+  updateHeader();
+  renderWalks();
+  const first = walksData().find(w => w.done < w.total);
+  if (first) openWalks.add(first.walk);
+  renderWalks();
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+</body>
+</html>
